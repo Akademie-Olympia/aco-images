@@ -69,6 +69,8 @@ pub struct Viewer {
     window: adw::ApplicationWindow,
     stack: gtk::Stack,
     title: adw::WindowTitle,
+    status: gtk::Label,
+    load_id: Cell<u64>,
     scroller: gtk::ScrolledWindow,
     picture: gtk::Picture,
     crop: edit::Crop,
@@ -94,6 +96,7 @@ impl Viewer {
     /// Show `path` and make its folder the list for next/previous.
     pub fn open(self: &Rc<Self>, path: &Path) {
         if path.is_dir() {
+            self.load_id.set(self.load_id.get().wrapping_add(1));
             *self.files.borrow_mut() = aco_common::siblings(path, "image/");
             self.index.set(0);
             self.show_gallery();
@@ -113,6 +116,12 @@ impl Viewer {
 
     fn load(self: &Rc<Self>) {
         let Some(path) = self.current() else { return };
+        let load_id = self.load_id.get().wrapping_add(1);
+        self.load_id.set(load_id);
+        self.pixbuf.replace(None);
+        self.picture.set_paintable(gdk::Paintable::NONE);
+        self.picture.set_size_request(-1, -1);
+        self.status.set_label("Bild wird geladen …");
         self.stack.set_visible_child_name("view");
         self.crop.set_active(false);
         self.zoom.set(None);
@@ -130,12 +139,15 @@ impl Viewer {
         let viewer = self.clone();
         glib::spawn_future_local(async move {
             let loaded = gio::spawn_blocking(move || Pixels::decode(&path, None)).await;
+            if viewer.load_id.get() != load_id {
+                return;
+            }
             match loaded {
                 Ok(Some(pixels)) => {
                     *viewer.pixbuf.borrow_mut() = Some(pixels.into_pixbuf());
                     viewer.refresh();
                 }
-                _ => aco_common::toast(&viewer.stack, "Dieses Bild kann nicht geöffnet werden"),
+                _ => viewer.status.set_label("Bild kann nicht geöffnet werden"),
             }
         });
     }
@@ -166,6 +178,15 @@ impl Viewer {
                     .set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
             }
         }
+        let zoom = self.zoom.get().map_or_else(
+            || "Eingepasst".into(),
+            |zoom| format!("{:.0} %", zoom * 100.0),
+        );
+        self.status.set_label(&format!(
+            "{} × {} px   ·   {zoom}",
+            pixbuf.width(),
+            pixbuf.height()
+        ));
         self.crop.set_image_size(pixbuf.width(), pixbuf.height());
     }
 
@@ -570,7 +591,10 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
 
     // --- Header bar ----------------------------------------------------------------------------
     let title = adw::WindowTitle::new("Bilder", "");
-    let header = adw::HeaderBar::builder().title_widget(&title).build();
+    let header = adw::HeaderBar::builder()
+        .title_widget(&title)
+        .css_classes(["aco-titlebar"])
+        .build();
     let open = aco_common::icon_button("document-open-symbolic", "Öffnen (Strg + O)");
     let grid = aco_common::icon_button("view-grid-symbolic", "Galerie (G)");
     let compare_button = gtk::Button::builder()
@@ -615,12 +639,33 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
     header.pack_end(&zoom_fit);
     header.pack_end(&zoom_out);
 
+    let previous = aco_common::icon_button("go-previous-symbolic", "Vorheriges Bild (Links)");
+    let next = aco_common::icon_button("go-next-symbolic", "Nächstes Bild (Rechts)");
+    let status = gtk::Label::builder()
+        .hexpand(true)
+        .css_classes(["dim-label", "numeric"])
+        .build();
+    let image_tools = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    image_tools.add_css_class("aco-statusbar");
+    previous.add_css_class("aco-tool");
+    next.add_css_class("aco-tool");
+    image_tools.append(&previous);
+    image_tools.append(&status);
+    image_tools.append(&next);
+    stack
+        .bind_property("visible-child-name", &image_tools, "visible")
+        .transform_to(|_, name: Option<String>| Some(name.as_deref() == Some("view")))
+        .sync_create()
+        .build();
+
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
+    view.add_bottom_bar(&image_tools);
     view.set_content(Some(&aco_common::toast_overlay(&stack)));
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Bilder")
+        .css_classes(["aco-workspace"])
         .default_width(1100)
         .default_height(720)
         .content(&view)
@@ -630,6 +675,8 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
         window: window.clone(),
         stack,
         title,
+        status,
+        load_id: Cell::default(),
         scroller,
         picture,
         crop,
@@ -644,6 +691,11 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
         slideshow: RefCell::default(),
         gallery_dir: RefCell::default(),
     });
+
+    for (button, step) in [(&previous, -1), (&next, 1)] {
+        let viewer = viewer.clone();
+        button.connect_clicked(move |_| viewer.step(step));
+    }
 
     // --- Wiring ------------------------------------------------------------------------------------
     let open_dialog = Rc::new({
