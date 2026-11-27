@@ -1,6 +1,6 @@
 # ACO Bilder (`aco-images`)
 
-View pictures and zoom, or see the whole folder as a gallery; select two to four and lay them side by side. Rotate and crop, save over the original or as a copy, rename, move to the trash, copy, set as wallpaper, slideshow. Decoding runs off the UI thread.
+View pictures and zoom, or see the whole folder as a gallery; select two to four and lay them side by side. Rotate and crop, save over the original or as a copy, rename, move to the trash, copy, set as wallpaper, slideshow. Decoding runs off the UI thread. The status bar shows image dimensions and zoom and lets you step through the folder.
 
 Native app in Rust with GTK 4 and libadwaita: it follows the ACO theme (profile, light/dark, accent) through
 aco-gtk4 without code of its own, starts on demand and keeps nothing in the background. Shared parts (app start,
