@@ -1,17 +1,21 @@
-//! ACO Bilder: view, compare and lightly edit pictures.
+//! ACO Images: view, compare and lightly edit pictures.
 //!
 //! One picture at a time with zoom, or the whole folder as a gallery; select
 //! a few and lay them side by side. Rotate and crop, save over the original
-//! or as a copy; rename, move to the trash, copy, set as wallpaper, slideshow.
+//! or as a copy; rename, move to the trash, copy, set as wallpaper, slideshow;
+//! properties with EXIF metadata (camera, location, description).
 //! Pictures are decoded with gdk-pixbuf off the UI thread.
 
 mod edit;
+mod exif;
+mod properties;
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
+use aco_common::tr;
 use adw::prelude::*;
 use gtk::gdk_pixbuf::Pixbuf;
 use gtk::{gdk, gio, glib};
@@ -21,6 +25,11 @@ const CSS: &str = "
 .thumb { border-radius: 10px; }
 .compare-name { padding: 6px; }
 ";
+thread_local! {
+    /// System theme or the app's own style ("Appearance" in the preferences).
+    static APPEARANCE: std::cell::OnceCell<Rc<aco_common::appearance::Appearance>> = const { std::cell::OnceCell::new() };
+}
+
 const ZOOM_STEPS: &[f64] = &[0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0];
 const SLIDESHOW: Duration = Duration::from_secs(4);
 
@@ -121,7 +130,7 @@ impl Viewer {
         self.pixbuf.replace(None);
         self.picture.set_paintable(gdk::Paintable::NONE);
         self.picture.set_size_request(-1, -1);
-        self.status.set_label("Bild wird geladen …");
+        self.status.set_label(&tr!("Loading the picture …"));
         self.stack.set_visible_child_name("view");
         self.crop.set_active(false);
         self.zoom.set(None);
@@ -135,7 +144,7 @@ impl Viewer {
                 .unwrap_or_default(),
         );
         self.title
-            .set_subtitle(&format!("{} von {count}", self.index.get() + 1));
+            .set_subtitle(&tr!("{} of {}", self.index.get() + 1, count));
         let viewer = self.clone();
         glib::spawn_future_local(async move {
             let loaded = gio::spawn_blocking(move || Pixels::decode(&path, None)).await;
@@ -147,7 +156,7 @@ impl Viewer {
                     *viewer.pixbuf.borrow_mut() = Some(pixels.into_pixbuf());
                     viewer.refresh();
                 }
-                _ => viewer.status.set_label("Bild kann nicht geöffnet werden"),
+                _ => viewer.status.set_label(&tr!("The picture cannot be opened")),
             }
         });
     }
@@ -179,7 +188,7 @@ impl Viewer {
             }
         }
         let zoom = self.zoom.get().map_or_else(
-            || "Eingepasst".into(),
+            || tr!("Fitted"),
             |zoom| format!("{:.0} %", zoom * 100.0),
         );
         self.status.set_label(&format!(
@@ -278,12 +287,12 @@ impl Viewer {
             return true;
         }
         let dialog = adw::AlertDialog::new(
-            Some("Änderungen speichern?"),
-            Some("Das Bild wurde gedreht oder zugeschnitten."),
+            Some(&tr!("Save the changes?")),
+            Some(&tr!("The picture was rotated or cropped.")),
         );
-        dialog.add_response("discard", "Verwerfen");
-        dialog.add_response("copy", "Als Kopie");
-        dialog.add_response("save", "Überschreiben");
+        dialog.add_response("discard", &tr!("Discard"));
+        dialog.add_response("copy", &tr!("As a copy"));
+        dialog.add_response("save", &tr!("Overwrite"));
         dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
         dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
         let viewer = self.clone();
@@ -300,7 +309,8 @@ impl Viewer {
         false
     }
 
-    /// Save the edited picture over the original or as "name (bearbeitet).ext".
+    /// Save the edited picture over the original or as "name (edited).ext"; the
+    /// metadata of the original is carried over.
     fn save_to(&self, copy: bool) {
         let (Some(path), Some(pixbuf)) = (self.current(), self.pixbuf.borrow().clone()) else {
             return;
@@ -310,20 +320,16 @@ impl Viewer {
         } else {
             path.clone()
         };
-        match edit::save(&pixbuf, &target) {
+        match edit::save(&pixbuf, &path, &target) {
             Ok(()) => {
                 self.edited.set(false);
                 self.save.set_visible(false);
                 aco_common::toast(
                     &self.stack,
-                    if copy {
-                        "Als Kopie gespeichert"
-                    } else {
-                        "Gespeichert"
-                    },
+                    &if copy { tr!("Saved as a copy") } else { tr!("Saved") },
                 );
             }
-            Err(e) => aco_common::toast(&self.stack, &format!("Nicht gespeichert: {e}")),
+            Err(e) => aco_common::toast(&self.stack, &tr!("Not saved: {}", e)),
         }
     }
 
@@ -341,22 +347,22 @@ impl Viewer {
             .file_stem()
             .map_or(0, |s| s.to_string_lossy().chars().count()) as i32;
         entry.connect_map(move |e| e.select_region(0, stem_len));
-        let dialog = adw::AlertDialog::new(Some("Umbenennen"), None);
+        let dialog = adw::AlertDialog::new(Some(&tr!("Rename")), None);
         dialog.set_extra_child(Some(&entry));
-        dialog.add_response("cancel", "Abbrechen");
-        dialog.add_response("rename", "Umbenennen");
+        dialog.add_response("cancel", &tr!("Cancel"));
+        dialog.add_response("rename", &tr!("Rename"));
         dialog.set_response_appearance("rename", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("rename"));
         let viewer = self.clone();
         dialog.connect_response(Some("rename"), move |_, _| {
             let new_name = entry.text().trim().to_owned();
             if new_name.is_empty() || new_name.contains('/') {
-                aco_common::toast(&viewer.stack, "Ungültiger Name");
+                aco_common::toast(&viewer.stack, &tr!("Invalid name"));
                 return;
             }
             let target = path.with_file_name(&new_name);
             if target.exists() {
-                aco_common::toast(&viewer.stack, "Eine Datei mit diesem Namen gibt es schon");
+                aco_common::toast(&viewer.stack, &tr!("A file with this name already exists"));
                 return;
             }
             match std::fs::rename(&path, &target) {
@@ -364,7 +370,7 @@ impl Viewer {
                     viewer.files.borrow_mut()[viewer.index.get()] = target.clone();
                     viewer.title.set_title(&new_name);
                 }
-                Err(e) => aco_common::toast(&viewer.stack, &format!("Nicht umbenannt: {e}")),
+                Err(e) => aco_common::toast(&viewer.stack, &tr!("Not renamed: {}", e)),
             }
         });
         dialog.present(Some(&self.window));
@@ -373,7 +379,7 @@ impl Viewer {
     fn trash(self: &Rc<Self>) {
         let Some(path) = self.current() else { return };
         if let Err(e) = gio::File::for_path(&path).trash(gio::Cancellable::NONE) {
-            aco_common::toast(&self.stack, &format!("Nicht gelöscht: {e}"));
+            aco_common::toast(&self.stack, &tr!("Not moved to the trash: {}", e));
             return;
         }
         self.edited.set(false);
@@ -384,7 +390,7 @@ impl Viewer {
             self.index.set(files.len() - 1);
         }
         drop(files);
-        aco_common::toast(&self.stack, "In den Papierkorb verschoben");
+        aco_common::toast(&self.stack, &tr!("Moved to the trash"));
         if empty {
             self.stack.set_visible_child_name("empty");
         } else {
@@ -392,35 +398,16 @@ impl Viewer {
         }
     }
 
-    fn info(&self) {
+    /// File, camera, location and description (Ctrl+I).
+    fn info(self: &Rc<Self>) {
         let Some(path) = self.current() else { return };
-        let meta = std::fs::metadata(&path).ok();
-        let size = meta.as_ref().map_or(0, |m| m.len());
-        let modified = meta
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| {
-                glib::DateTime::from_unix_local(
-                    t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64,
-                )
-                .ok()
-            })
-            .and_then(|d| d.format("%d.%m.%Y %H:%M").ok())
-            .map(|s| s.to_string())
-            .unwrap_or_default();
-        let dims = self
-            .pixbuf
-            .borrow()
-            .as_ref()
-            .map(|p| format!("{} × {} Pixel", p.width(), p.height()))
-            .unwrap_or_default();
-        let body = format!(
-            "{dims}\n{:.1} MB\n{modified}\n{}",
-            size as f64 / 1_048_576.0,
-            path.display()
-        );
-        let dialog = adw::AlertDialog::new(Some("Informationen"), Some(&body));
-        dialog.add_response("ok", "Schließen");
-        dialog.present(Some(&self.window));
+        let viewer = Rc::downgrade(self);
+        properties::show(&self.window, &path, move || {
+            // Removing all metadata keeps the orientation; read the picture again anyway.
+            if let Some(viewer) = viewer.upgrade() {
+                viewer.load();
+            }
+        });
     }
 
     fn toggle_slideshow(self: &Rc<Self>) {
@@ -445,7 +432,10 @@ impl Viewer {
     fn show_gallery(self: &Rc<Self>) {
         self.stack.set_visible_child_name("gallery");
         self.title
-            .set_subtitle(&format!("{} Bilder", self.files.borrow().len()));
+            .set_subtitle(&aco_common::i18n::fill(
+                &aco_common::i18n::ntr("{} picture", "{} pictures", self.files.borrow().len() as u64),
+                &[&self.files.borrow().len()],
+            ));
         let dir = self
             .files
             .borrow()
@@ -529,7 +519,7 @@ impl Viewer {
             self.compare.append(&column);
         }
         self.stack.set_visible_child_name("compare");
-        self.title.set_subtitle("Vergleich");
+        self.title.set_subtitle(&tr!("Comparison"));
     }
 }
 
@@ -567,14 +557,14 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
         .margin_end(12)
         .build();
     let empty_open = gtk::Button::builder()
-        .label("Bild öffnen …")
+        .label(tr!("Open a picture …"))
         .css_classes(["pill", "suggested-action"])
         .halign(gtk::Align::Center)
         .build();
     let empty = adw::StatusPage::builder()
         .icon_name("image-x-generic-symbolic")
-        .title("Bilder")
-        .description("Ein Bild oder einen Ordner hierher ziehen oder öffnen.")
+        .title(tr!("Images"))
+        .description(tr!("Drop a picture or a folder here, or open one."))
         .child(&empty_open)
         .build();
 
@@ -590,40 +580,43 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
     stack.add_named(&compare, Some("compare"));
 
     // --- Header bar ----------------------------------------------------------------------------
-    let title = adw::WindowTitle::new("Bilder", "");
+    let title = adw::WindowTitle::new(&tr!("Images"), "");
     let header = adw::HeaderBar::builder()
         .title_widget(&title)
         .css_classes(["aco-titlebar"])
         .build();
-    let open = aco_common::icon_button("document-open-symbolic", "Öffnen (Strg + O)");
-    let grid = aco_common::icon_button("view-grid-symbolic", "Galerie (G)");
+    let open = aco_common::icon_button("document-open-symbolic", &tr!("Open (Ctrl+O)"));
+    let grid = aco_common::icon_button("view-grid-symbolic", &tr!("Gallery (G)"));
     let compare_button = gtk::Button::builder()
-        .label("Vergleichen")
+        .label(tr!("Compare"))
         .sensitive(false)
         .build();
     let save = gtk::Button::builder()
-        .label("Speichern")
+        .label(tr!("Save"))
         .css_classes(["suggested-action"])
         .visible(false)
         .build();
-    let zoom_out = aco_common::icon_button("zoom-out-symbolic", "Verkleinern (−)");
+    let zoom_out = aco_common::icon_button("zoom-out-symbolic", &tr!("Zoom out (−)"));
     let zoom_fit = aco_common::icon_button(
         "zoom-fit-best-symbolic",
-        "Einpassen (0) · Originalgröße (1)",
+        &tr!("Fit (0) · Original size (1)"),
     );
-    let zoom_in = aco_common::icon_button("zoom-in-symbolic", "Vergrößern (+)");
-    let rotate = aco_common::icon_button("object-rotate-right-symbolic", "Drehen (R)");
+    let zoom_in = aco_common::icon_button("zoom-in-symbolic", &tr!("Zoom in (+)"));
+    let rotate = aco_common::icon_button("object-rotate-right-symbolic", &tr!("Rotate (R)"));
     let crop_button = gtk::ToggleButton::builder()
         .icon_name("crop-symbolic")
-        .tooltip_text("Zuschneiden (C)")
+        .tooltip_text(tr!("Crop (C)"))
         .build();
     let menu = gio::Menu::new();
-    menu.append(Some("Umbenennen …"), Some("win.rename"));
-    menu.append(Some("Kopieren"), Some("win.copy"));
-    menu.append(Some("Als Hintergrundbild"), Some("win.wallpaper"));
-    menu.append(Some("Diashow"), Some("win.slideshow"));
-    menu.append(Some("Informationen"), Some("win.info"));
-    menu.append(Some("In den Papierkorb"), Some("win.trash"));
+    menu.append(Some(&tr!("Rename …")), Some("win.rename"));
+    menu.append(Some(&tr!("Copy")), Some("win.copy"));
+    menu.append(Some(&tr!("Set as wallpaper")), Some("win.wallpaper"));
+    menu.append(Some(&tr!("Slideshow")), Some("win.slideshow"));
+    menu.append(Some(&tr!("Properties")), Some("win.info"));
+    menu.append(Some(&tr!("Move to the trash")), Some("win.trash"));
+    let settings = gio::Menu::new();
+    settings.append(Some(&tr!("Preferences")), Some("win.preferences"));
+    menu.append_section(None, &settings);
     let more = gtk::MenuButton::builder()
         .icon_name("view-more-symbolic")
         .menu_model(&menu)
@@ -639,8 +632,8 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
     header.pack_end(&zoom_fit);
     header.pack_end(&zoom_out);
 
-    let previous = aco_common::icon_button("go-previous-symbolic", "Vorheriges Bild (Links)");
-    let next = aco_common::icon_button("go-next-symbolic", "Nächstes Bild (Rechts)");
+    let previous = aco_common::icon_button("go-previous-symbolic", &tr!("Previous picture (Left)"));
+    let next = aco_common::icon_button("go-next-symbolic", &tr!("Next picture (Right)"));
     let status = gtk::Label::builder()
         .hexpand(true)
         .css_classes(["dim-label", "numeric"])
@@ -664,7 +657,7 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
     view.set_content(Some(&aco_common::toast_overlay(&stack)));
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title("Bilder")
+        .title(tr!("Images"))
         .css_classes(["aco-workspace"])
         .default_width(1100)
         .default_height(720)
@@ -702,7 +695,7 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
         let viewer = viewer.clone();
         move || {
             let v = viewer.clone();
-            aco_common::open_files(&viewer.window, "Bild öffnen", &["image/*"], move |files| {
+            aco_common::open_files(&viewer.window, &tr!("Open a picture"), &["image/*"], move |files| {
                 if let Some(path) = files.first().and_then(|f| f.path()) {
                     v.open(&path);
                 }
@@ -936,6 +929,21 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
         }),
     );
     act(
+        "preferences",
+        &["<Primary>comma"],
+        Box::new({
+            let w = window.clone();
+            move || {
+                let dialog = adw::PreferencesDialog::new();
+                dialog.set_title(&tr!("Preferences"));
+                if let Some(appearance) = APPEARANCE.with(|a| a.get().cloned()) {
+                    dialog.add(&appearance.page());
+                }
+                dialog.present(Some(&w));
+            }
+        }),
+    );
+    act(
         "gallery",
         &["g"],
         Box::new({
@@ -971,7 +979,7 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
                     display
                         .clipboard()
                         .set_texture(&gdk::Texture::for_pixbuf(&p));
-                    aco_common::toast(&v.stack, "In die Zwischenablage kopiert");
+                    aco_common::toast(&v.stack, &tr!("Copied to the clipboard"));
                 }
             }
         }),
@@ -992,11 +1000,7 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
                         .is_ok_and(|s| s.success());
                     aco_common::toast(
                         &v.stack,
-                        if ok {
-                            "Als Hintergrundbild gesetzt"
-                        } else {
-                            "Hintergrundbild nicht gesetzt"
-                        },
+                        &if ok { tr!("Set as wallpaper") } else { tr!("Wallpaper not set") },
                     );
                 }
             }
@@ -1025,8 +1029,17 @@ fn build(app: &adw::Application) -> Rc<Viewer> {
 }
 
 fn main() -> glib::ExitCode {
+    // Metadata helper (see exif.rs): parses untrusted files in its own process.
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--exif") {
+        std::process::exit(exif::run_helper(&args[2..]));
+    }
+    aco_common::i18n::init("aco-images", &[("de", include_str!("../po/de.po"))]);
     aco_common::run("org.aco.Images", false, |app, files| {
         aco_common::style(CSS);
+        APPEARANCE.with(|a| {
+            a.get_or_init(|| aco_common::appearance::Appearance::init("aco-images"));
+        });
         let viewer = build(app);
         if let Some(path) = files.first().and_then(|f| f.path()) {
             viewer.open(&path);
