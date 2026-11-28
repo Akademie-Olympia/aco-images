@@ -1,12 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=Bilder
-GenericName=Bildbetrachter
-Comment=Bilder ansehen, vergleichen und zuschneiden
+Name=Images
+Name[de]=Bilder
+GenericName=Image Viewer
+GenericName[de]=Bildbetrachter
+Comment=View, compare and crop pictures; show and edit their metadata
+Comment[de]=Bilder ansehen, vergleichen und zuschneiden; Metadaten zeigen und ändern
 Exec=aco-images %U
 Icon=image-viewer
 Terminal=false
 Categories=Graphics;Viewer;GTK;
 MimeType=image/jpeg;image/png;image/gif;image/webp;image/tiff;image/bmp;image/avif;image/heif;image/svg+xml;
-Keywords=Image;Photo;Bild;Foto;Viewer;
+Keywords=Image;Photo;Picture;EXIF;Bild;Foto;Viewer;
 StartupNotify=true
