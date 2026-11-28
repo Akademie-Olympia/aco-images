@@ -36,7 +36,7 @@ impl Crop {
             .focusable(true)
             .build();
         let button = gtk::Button::builder()
-            .label("Zuschneiden")
+            .label(aco_common::tr!("Crop"))
             .css_classes(["pill", "suggested-action"])
             .halign(gtk::Align::Center)
             .valign(gtk::Align::End)
@@ -187,7 +187,7 @@ impl Crop {
     }
 }
 
-/// "Urlaub.jpg" -> "Urlaub (bearbeitet).jpg", numbered if that exists.
+/// "Holiday.jpg" -> "Holiday (edited).jpg", numbered if that exists.
 pub fn copy_name(path: &Path) -> PathBuf {
     let stem = path
         .file_stem()
@@ -200,9 +200,9 @@ pub fn copy_name(path: &Path) -> PathBuf {
     let mut n = 1;
     loop {
         let name = if n == 1 {
-            format!("{stem} (bearbeitet){ext}")
+            aco_common::tr!("{} (edited){}", stem, ext)
         } else {
-            format!("{stem} (bearbeitet {n}){ext}")
+            aco_common::tr!("{} (edited {}){}", stem, n, ext)
         };
         let candidate = path.with_file_name(name);
         if !candidate.exists() {
@@ -212,7 +212,9 @@ pub fn copy_name(path: &Path) -> PathBuf {
     }
 }
 
-pub fn save(pixbuf: &Pixbuf, path: &Path) -> Result<(), String> {
+/// Save `pixbuf` (decoded from `source`) to `path`. The metadata of `source`
+/// is carried over (upright, see exif::copy), and so are the permissions.
+pub fn save(pixbuf: &Pixbuf, source: &Path, path: &Path) -> Result<(), String> {
     let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
@@ -223,12 +225,25 @@ pub fn save(pixbuf: &Pixbuf, path: &Path) -> Result<(), String> {
         "tif" | "tiff" => ("tiff", &[]),
         "bmp" => ("bmp", &[]),
         "webp" => ("webp", &[("quality", "92")]),
-        other => return Err(format!("Format „{other}“ kann nicht gespeichert werden")),
+        other => return Err(aco_common::tr!("cannot save the format “{}”", other)),
     };
     // Write next to the target first, so a failed save never damages the original.
     let tmp = path.with_extension(format!("{ext}.part"));
     pixbuf
         .savev(&tmp, format, options)
         .map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    // Camera, date and location stay with the picture; a format without
+    // metadata (BMP) simply has none.
+    if let Err(e) = crate::exif::copy(source, &tmp) {
+        eprintln!("aco-images: metadata not carried over: {e}");
+    }
+    // Same permissions as the file it replaces, or for a copy as the original:
+    // a private picture stays private.
+    if let Ok(meta) = std::fs::metadata(path).or_else(|_| std::fs::metadata(source)) {
+        let _ = std::fs::set_permissions(&tmp, meta.permissions());
+    }
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
 }

@@ -1,0 +1,284 @@
+# German translations of ACO Images.
+msgid ""
+msgstr ""
+"Project-Id-Version: aco-images\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A file with this name already exists"
+msgstr "Eine Datei mit diesem Namen gibt es schon"
+
+msgid "Altitude"
+msgstr "Höhe"
+
+msgid "Artist"
+msgstr "Künstler"
+
+msgid "As a copy"
+msgstr "Als Kopie"
+
+msgid "Camera"
+msgstr "Kamera"
+
+msgid "Camera, date, location and description are removed from the file. This cannot be undone."
+msgstr "Kamera, Datum, Ort und Beschreibung werden aus der Datei entfernt. Das lässt sich nicht rückgängig machen."
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "cannot save the format “{}”"
+msgstr "das Format „{}“ kann nicht gespeichert werden"
+
+msgid "Compare"
+msgstr "Vergleichen"
+
+msgid "Comparison"
+msgstr "Vergleich"
+
+msgid "Coordinates copied"
+msgstr "Koordinaten kopiert"
+
+msgid "Copied to the clipboard"
+msgstr "In die Zwischenablage kopiert"
+
+msgid "Coordinates"
+msgstr "Koordinaten"
+
+msgid "Copy"
+msgstr "Kopieren"
+
+msgid "Copy coordinates"
+msgstr "Koordinaten kopieren"
+
+msgid "Copyright"
+msgstr "Urheberrecht"
+
+msgid "Crop"
+msgstr "Zuschneiden"
+
+msgid "Crop (C)"
+msgstr "Zuschneiden (C)"
+
+msgid "Date taken (YYYY-MM-DD HH:MM)"
+msgstr "Aufnahmedatum (JJJJ-MM-TT HH:MM)"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Discard"
+msgstr "Verwerfen"
+
+msgid "Drop a picture or a folder here, or open one."
+msgstr "Ein Bild oder einen Ordner hierher ziehen oder öffnen."
+
+msgid "E"
+msgstr "O"
+
+msgid "Exposure"
+msgstr "Belichtung"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "Fit (0) · Original size (1)"
+msgstr "Einpassen (0) · Originalgröße (1)"
+
+msgid "Fitted"
+msgstr "Eingepasst"
+
+msgid "Flash"
+msgstr "Blitz"
+
+msgid "Flash fired"
+msgstr "Blitz ausgelöst"
+
+msgid "Folder"
+msgstr "Ordner"
+
+msgid "Format"
+msgstr "Format"
+
+msgid "Gallery (G)"
+msgstr "Galerie (G)"
+
+msgid "Images"
+msgstr "Bilder"
+
+msgid "Invalid name"
+msgstr "Ungültiger Name"
+
+msgid "Lens"
+msgstr "Objektiv"
+
+msgid "Loading the picture …"
+msgstr "Bild wird geladen …"
+
+msgid "Location"
+msgstr "Ort"
+
+msgid "Location removed"
+msgstr "Ort entfernt"
+
+msgid "Metadata removed"
+msgstr "Metadaten entfernt"
+
+msgid "Modified"
+msgstr "Geändert"
+
+msgid "Move to the trash"
+msgstr "In den Papierkorb"
+
+msgid "Moved to the trash"
+msgstr "In den Papierkorb verschoben"
+
+msgid "N"
+msgstr "N"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Next picture (Right)"
+msgstr "Nächstes Bild (Rechts)"
+
+msgid "No flash"
+msgstr "Kein Blitz"
+
+msgid "Not changed: {}"
+msgstr "Nicht geändert: {}"
+
+msgid "Not moved to the trash: {}"
+msgstr "Nicht in den Papierkorb verschoben: {}"
+
+msgid "Not renamed: {}"
+msgstr "Nicht umbenannt: {}"
+
+msgid "Not saved: {}"
+msgstr "Nicht gespeichert: {}"
+
+msgid "Open (Ctrl+O)"
+msgstr "Öffnen (Strg+O)"
+
+msgid "Open a picture"
+msgstr "Bild öffnen"
+
+msgid "Open a picture …"
+msgstr "Bild öffnen …"
+
+msgid "Overwrite"
+msgstr "Überschreiben"
+
+msgid "Preferences"
+msgstr "Einstellungen"
+
+msgid "Previous picture (Left)"
+msgstr "Vorheriges Bild (Links)"
+
+msgid "Properties"
+msgstr "Eigenschaften"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Remove all metadata …"
+msgstr "Alle Metadaten entfernen …"
+
+msgid "Remove all metadata?"
+msgstr "Alle Metadaten entfernen?"
+
+msgid "Remove location"
+msgstr "Ort entfernen"
+
+msgid "Remove the location?"
+msgstr "Ort entfernen?"
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgid "Rename …"
+msgstr "Umbenennen …"
+
+msgid "Rotate (R)"
+msgstr "Drehen (R)"
+
+msgid "S"
+msgstr "S"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Save the changes?"
+msgstr "Änderungen speichern?"
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "Saved as a copy"
+msgstr "Als Kopie gespeichert"
+
+msgid "Set as wallpaper"
+msgstr "Als Hintergrundbild"
+
+msgid "Show on OpenStreetMap"
+msgstr "Auf OpenStreetMap zeigen"
+
+msgid "Size"
+msgstr "Größe"
+
+msgid "Slideshow"
+msgstr "Diashow"
+
+msgid "Software"
+msgstr "Software"
+
+msgid "The picture cannot be opened"
+msgstr "Das Bild kann nicht geöffnet werden"
+
+msgid "The picture was rotated or cropped."
+msgstr "Das Bild wurde gedreht oder zugeschnitten."
+
+msgid "The position is removed from the file. This cannot be undone."
+msgstr "Die Position wird aus der Datei entfernt. Das lässt sich nicht rückgängig machen."
+
+msgid "This file format cannot hold metadata."
+msgstr "Dieses Dateiformat kann keine Metadaten speichern."
+
+msgid "W"
+msgstr "W"
+
+msgid "Wallpaper not set"
+msgstr "Hintergrundbild nicht gesetzt"
+
+msgid "Where the picture was taken. Remove it before sharing if it is private."
+msgstr "Wo das Bild aufgenommen wurde. Vor dem Teilen entfernen, wenn es privat ist."
+
+msgid "Zoom in (+)"
+msgstr "Vergrößern (+)"
+
+msgid "Zoom out (−)"
+msgstr "Verkleinern (−)"
+
+msgid "{} (edited {}){}"
+msgstr "{} (bearbeitet {}){}"
+
+msgid "{} (edited){}"
+msgstr "{} (bearbeitet){}"
+
+msgid "{} ({} mm full frame)"
+msgstr "{} ({} mm Kleinbild)"
+
+msgid "{} m above sea level"
+msgstr "{} m über dem Meer"
+
+msgid "{} of {}"
+msgstr "{} von {}"
+
+msgid "{} · {} × {} pixels"
+msgstr "{} · {} × {} Pixel"
+
+msgid "{} picture"
+msgid_plural "{} pictures"
+msgstr[0] "{} Bild"
+msgstr[1] "{} Bilder"
