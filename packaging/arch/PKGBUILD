@@ -2,7 +2,7 @@
 pkgname=aco-arch-dotfiles-images
 pkgver=0.2.0
 pkgrel=1
-pkgdesc='ACO Bilder: image viewer with gallery, compare and simple edits (Rust, GTK 4)'
+pkgdesc='ACO Images: image viewer with gallery, compare, simple edits and EXIF properties (Rust, GTK 4)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Akademie-Olympia/aco-images'
 license=('MIT')
